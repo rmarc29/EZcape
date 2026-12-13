@@ -1,4 +1,4 @@
-﻿<!-- App.xaml -->
+<!-- App.xaml -->
 <Application x:Class="EZcape.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -7,8 +7,10 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <!-- Load the Light theme by default on startup -->
+                <!-- Color theme (swapped by ThemeManager). Light by default on startup. -->
                 <ResourceDictionary Source="Themes/Light.xaml"/>
+                <!-- Control styles, shared by both themes -->
+                <ResourceDictionary Source="Themes/Controls.xaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

@@ -365,3 +365,8 @@ FodyWeavers.xsd
 EZcapeCert.pfx
 
 secrets.json
+
+# EZcape release builds
+*.zip
+[Pp]ublish/
+[Pp]ublished/

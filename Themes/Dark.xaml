@@ -1,9 +1,39 @@
 ﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="PrimaryBackgroundBrush" Color="#1E1E1E"/>
-    <SolidColorBrush x:Key="SecondaryBackgroundBrush" Color="#2D2D30"/>
-    <SolidColorBrush x:Key="PrimaryForegroundBrush" Color="#F0F0F0"/>
-    <SolidColorBrush x:Key="BorderBrush" Color="#434346"/>
-    <SolidColorBrush x:Key="AccentBrush" Color="#0097FF"/>
-    <SolidColorBrush x:Key="DisabledForegroundBrush" Color="#A0A0A0"/>
+    <!-- Night Ops: near-black surfaces, amber accent. Control styles live in Controls.xaml. -->
+
+    <!-- Surfaces -->
+    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#0A0C0B"/>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#0F1311"/>
+    <SolidColorBrush x:Key="InputBackgroundBrush" Color="#111513"/>
+    <SolidColorBrush x:Key="ElevatedBrush" Color="#161C19"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="#141A17"/>
+    <SolidColorBrush x:Key="OverlayBrush" Color="#D90A0C0B"/>
+
+    <!-- Lines -->
+    <SolidColorBrush x:Key="BorderBrush" Color="#23302A"/>
+    <SolidColorBrush x:Key="BorderStrongBrush" Color="#2F4038"/>
+
+    <!-- Text -->
+    <SolidColorBrush x:Key="TextBrush" Color="#C9CEC8"/>
+    <SolidColorBrush x:Key="TextStrongBrush" Color="#F1EDE3"/>
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#8E9A93"/>
+    <SolidColorBrush x:Key="TextFaintBrush" Color="#75817A"/>
+
+    <!-- Accent and states -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#E8A33D"/>
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#0A0C0B"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#2A2113"/>
+    <SolidColorBrush x:Key="AvailableBrush" Color="#7FBF8A"/>
+    <SolidColorBrush x:Key="LockedForegroundBrush" Color="#E8A33D"/>
+    <SolidColorBrush x:Key="LockedBorderBrush" Color="#5C4320"/>
+    <SolidColorBrush x:Key="DangerBrush" Color="#E0705A"/>
+    <SolidColorBrush x:Key="DangerBorderBrush" Color="#5A2C24"/>
+    <SolidColorBrush x:Key="KappaBrush" Color="#E8C35A"/>
+    <SolidColorBrush x:Key="LightkeeperBrush" Color="#6FB3C4"/>
+    <SolidColorBrush x:Key="RedactedBrush" Color="#2C3631"/>
+
+    <!-- Scrollbars -->
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#2F4038"/>
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#46594F"/>
 </ResourceDictionary>

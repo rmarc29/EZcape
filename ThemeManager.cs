@@ -13,9 +13,10 @@ namespace EZcape
             // IMPORTANT: Replace "EZcape" with your actual project name if it's different.
             var themeUri = new Uri($"Themes/{themeName}.xaml", UriKind.Relative);
 
-            // Find any existing theme dictionary.
+            // Find the color theme dictionary (Light or Dark). Themes/Controls.xaml holds the
+            // control styles shared by both themes and must stay in place.
             var existingTheme = Application.Current.Resources.MergedDictionaries
-                                  .FirstOrDefault(d => d.Source != null && d.Source.OriginalString.Contains("Themes/"));
+                                  .FirstOrDefault(d => d.Source != null && IsColorTheme(d.Source.OriginalString));
 
             if (existingTheme != null)
             {
@@ -24,9 +25,13 @@ namespace EZcape
             }
             else
             {
-                // If no theme is loaded, add the new one.
-                Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary() { Source = themeUri });
+                // If no theme is loaded, add the new one first so the control styles can use it.
+                Application.Current.Resources.MergedDictionaries.Insert(0, new ResourceDictionary() { Source = themeUri });
             }
         }
+
+        private static bool IsColorTheme(string source) =>
+            source.EndsWith("Themes/Light.xaml", StringComparison.OrdinalIgnoreCase)
+            || source.EndsWith("Themes/Dark.xaml", StringComparison.OrdinalIgnoreCase);
     }
 }

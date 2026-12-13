@@ -1,0 +1,813 @@
+<UserControl x:Class="EZcape.StoryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:EZcape"
+             mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="700"
+             Foreground="{DynamicResource TextBrush}">
+
+    <UserControl.Resources>
+        <local:BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <local:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVis"/>
+        <local:SubLineConverter x:Key="SubLine"/>
+
+        <!-- Icons (24x24 grid, stroked) -->
+        <Geometry x:Key="BackIcon">M15,5 L8,12 L15,19</Geometry>
+        <Geometry x:Key="NextIcon">M9,5 L16,12 L9,19</Geometry>
+        <Geometry x:Key="LinkIcon">M14,4 H20 V10 M20,4 L11,13 M18,14 V20 H4 V6 H10</Geometry>
+        <Geometry x:Key="EyeIcon">M2,12 C5,6 9,5 12,5 C15,5 19,6 22,12 C19,18 15,19 12,19 C9,19 5,18 2,12 Z M12,9 A3,3 0 1 1 11.99,9 Z</Geometry>
+        <Geometry x:Key="BranchIcon">M6,3 V15 M6,15 A3,3 0 1 0 6.01,15 M18,9 A3,3 0 1 0 18.01,9 M18,9 C18,13 12,13 6,15</Geometry>
+        <Geometry x:Key="WarningIcon">M12,3 L22,20 H2 Z M12,9 V14 M12,17 V17.5</Geometry>
+        <Geometry x:Key="CheckIcon">M4,12.5 L9.5,18 L20,6.5</Geometry>
+
+        <!-- Background of a case file: fine diagonal hatching, like a dossier cover. -->
+        <DrawingBrush x:Key="CaseHatchBrush" TileMode="Tile" Viewport="0,0,9,9" ViewportUnits="Absolute" Viewbox="0,0,9,9" ViewboxUnits="Absolute">
+            <DrawingBrush.Drawing>
+                <GeometryDrawing Geometry="M0,9 L9,0 M-1,1 L1,-1 M8,10 L10,8">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="#12FFFFFF" Thickness="1"/>
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <Style x:Key="StoryIconStyle" TargetType="Path">
+            <Setter Property="Stretch" Value="Uniform"/>
+            <Setter Property="StrokeThickness" Value="2"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+        </Style>
+
+        <!-- Text hidden by the spoiler shield: drawn as black marker bars of the same length. -->
+        <Style x:Key="RedactableRunStyle" TargetType="Run">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsRevealed}" Value="False">
+                    <Setter Property="Foreground" Value="Transparent"/>
+                    <Setter Property="Background" Value="{DynamicResource RedactedBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="PanelLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource SectionLabelStyle}">
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+
+        <!-- Card that groups a section of the dossier -->
+        <Style x:Key="DossierCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="18,16"/>
+            <Setter Property="Margin" Value="0,0,0,14"/>
+        </Style>
+
+        <!-- Small label chip: ACTIVE, OPTIONAL, NEXT... -->
+        <Style x:Key="ChipBorderStyle" TargetType="Border">
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="ChipTextStyle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+
+        <!-- ============================================================ -->
+        <!-- Case file card (one per chapter)                              -->
+        <!-- ============================================================ -->
+        <Style x:Key="CaseFileButtonStyle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Width" Value="300"/>
+            <Setter Property="Height" Value="196"/>
+            <Setter Property="Margin" Value="0,0,14,14"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Frame" BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1" Background="#0B0D0C" SnapsToDevicePixels="True">
+                            <Grid ClipToBounds="True">
+                                <Rectangle Fill="{StaticResource CaseHatchBrush}"/>
+                                <TextBlock x:Name="BigNumber" Text="{Binding NumberText}" FontFamily="{StaticResource TitleFont}" FontSize="150"
+                                           Foreground="#1CE8A33D" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-34,-6,0"
+                                           RenderTransformOrigin="1,0">
+                                    <TextBlock.RenderTransform>
+                                        <ScaleTransform/>
+                                    </TextBlock.RenderTransform>
+                                </TextBlock>
+                                <Image x:Name="Banner" Source="{Binding BannerUrl, TargetNullValue={x:Null}}" Stretch="UniformToFill"
+                                       RenderOptions.BitmapScalingMode="HighQuality" RenderTransformOrigin="0.5,0.5" Opacity="0.85">
+                                    <Image.RenderTransform>
+                                        <ScaleTransform/>
+                                    </Image.RenderTransform>
+                                </Image>
+                                <!-- Pictures are dark: the card keeps light text on a dark fade in both themes. -->
+                                <Rectangle>
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#33000000" Offset="0"/>
+                                            <GradientStop Color="#11000000" Offset="0.35"/>
+                                            <GradientStop Color="#F2050606" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+
+                                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Padding="6,2" Background="#B3000000">
+                                    <TextBlock Text="{Binding FileLabel}" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#E8A33D"/>
+                                </Border>
+                                <Border x:Name="StateChip" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Padding="6,2"
+                                        Background="#B3000000" BorderBrush="#5A6660" BorderThickness="1">
+                                    <TextBlock x:Name="StateText" Text="{Binding StateText}" FontFamily="{StaticResource MonoFont}" FontSize="10" FontWeight="Bold" Foreground="#AEB8B2"/>
+                                </Border>
+
+                                <!-- Stamp across a finished file -->
+                                <Border HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,40" Padding="10,3"
+                                        BorderBrush="#7FBF8A" BorderThickness="2" Opacity="0.85"
+                                        Visibility="{Binding IsComplete, Converter={StaticResource BoolToVis}}">
+                                    <Border.LayoutTransform>
+                                        <RotateTransform Angle="-8"/>
+                                    </Border.LayoutTransform>
+                                    <TextBlock Text="CASE CLOSED" FontFamily="{StaticResource TitleFont}" FontSize="16" Foreground="#7FBF8A"/>
+                                </Border>
+
+                                <StackPanel VerticalAlignment="Bottom" Margin="14,0,14,12">
+                                    <DockPanel>
+                                        <Image DockPanel.Dock="Left" Source="{Binding IconUrl, TargetNullValue={x:Null}}" Width="30" Height="30" Margin="0,0,10,0"
+                                               RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center"
+                                               Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}"/>
+                                        <TextBlock Text="{Binding Name}" FontFamily="{StaticResource TitleFont}" FontSize="19" Foreground="#F1EDE3"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <DockPanel Margin="0,8,0,0">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressText}" FontFamily="{StaticResource MonoFont}" FontSize="10"
+                                                   Foreground="#AEB8B2" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                        <local:SegmentedBar Height="4" Segments="16" Value="{Binding ProgressPercent}" VerticalAlignment="Center"
+                                                            FillBrush="#E8A33D" TrackBrush="#4D5A54"/>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding State}" Value="InProgress">
+                                <Setter TargetName="StateChip" Property="BorderBrush" Value="#E8A33D"/>
+                                <Setter TargetName="StateText" Property="Foreground" Value="#E8A33D"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding State}" Value="Complete">
+                                <Setter TargetName="StateChip" Property="BorderBrush" Value="#7FBF8A"/>
+                                <Setter TargetName="StateText" Property="Foreground" Value="#7FBF8A"/>
+                                <Setter TargetName="Banner" Property="Opacity" Value="0.5"/>
+                                <Setter TargetName="BigNumber" Property="Foreground" Value="#1C7FBF8A"/>
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Banner" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.07" Duration="0:0:0.45">
+                                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="Banner" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.07" Duration="0:0:0.45">
+                                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="BigNumber" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.12" Duration="0:0:0.5">
+                                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="BigNumber" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.12" Duration="0:0:0.5">
+                                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Banner" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.35"/>
+                                            <DoubleAnimation Storyboard.TargetName="Banner" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.35"/>
+                                            <DoubleAnimation Storyboard.TargetName="BigNumber" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.35"/>
+                                            <DoubleAnimation Storyboard.TargetName="BigNumber" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.35"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ============================================================ -->
+        <!-- Timeline                                                      -->
+        <!-- ============================================================ -->
+
+        <!-- A step: node on the line, then its text. The whole row toggles the step. -->
+        <Style x:Key="TimelineStepStyle" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="30"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="Node" Grid.Column="0" Width="14" Height="14" Margin="0,3,0,0" VerticalAlignment="Top" HorizontalAlignment="Center"
+                                    Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="2"
+                                    RenderTransformOrigin="0.5,0.5">
+                                <Border.LayoutTransform>
+                                    <RotateTransform Angle="45"/>
+                                </Border.LayoutTransform>
+                            </Border>
+                            <Path x:Name="Tick" Grid.Column="0" Data="{StaticResource CheckIcon}" Style="{StaticResource StoryIconStyle}" Width="9" Height="9"
+                                  Margin="0,6,0,0" VerticalAlignment="Top" HorizontalAlignment="Center" Stroke="{DynamicResource OnAccentBrush}" StrokeThickness="2.6"
+                                  Visibility="Collapsed"/>
+                            <ContentPresenter Grid.Column="1" Margin="4,0,0,0"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Node" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Node" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Node" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="Node" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Cursor" Value="Arrow"/>
+                                <Setter TargetName="Node" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Sub-objective: a smaller node, indented -->
+        <DataTemplate x:Key="ChildStepTemplate">
+            <CheckBox Style="{StaticResource TimelineStepStyle}" IsChecked="{Binding IsCompleted, Mode=TwoWay}" Checked="Step_Toggled" Unchecked="Step_Toggled"
+                      IsEnabled="{Binding IsRevealed}" Margin="0,2,0,4" AutomationProperties.Name="{Binding Text}">
+                <TextBlock x:Name="StepText" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}">
+                    <Run Text="{Binding Text, Mode=OneWay}" Style="{StaticResource RedactableRunStyle}"/>
+                    <Run x:Name="OptionalTag" Text=" OPTIONAL" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="{DynamicResource TextFaintBrush}"/>
+                </TextBlock>
+            </CheckBox>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Optional}" Value="False">
+                    <Setter TargetName="OptionalTag" Property="Text" Value=""/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                    <Setter TargetName="StepText" Property="TextDecorations" Value="Strikethrough"/>
+                    <Setter TargetName="StepText" Property="Opacity" Value="0.6"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Step on the main line: the vertical line runs through every step of the group. -->
+        <DataTemplate x:Key="StepTemplate">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="30"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Rectangle Grid.Column="0" Width="2" HorizontalAlignment="Center" Fill="{DynamicResource BorderBrush}"/>
+                <StackPanel Grid.ColumnSpan="2" Margin="0,4,0,8">
+                    <CheckBox Style="{StaticResource TimelineStepStyle}" IsChecked="{Binding IsCompleted, Mode=TwoWay}" Checked="Step_Toggled" Unchecked="Step_Toggled"
+                              IsEnabled="{Binding IsRevealed}" AutomationProperties.Name="{Binding Text}">
+                        <StackPanel>
+                            <TextBlock x:Name="StepText" TextWrapping="Wrap" FontSize="13.5" Foreground="{DynamicResource TextStrongBrush}">
+                                <Run Text="{Binding Text, Mode=OneWay}" Style="{StaticResource RedactableRunStyle}"/>
+                                <Run x:Name="OptionalTag" Text=" OPTIONAL" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="{DynamicResource TextFaintBrush}"/>
+                            </TextBlock>
+                            <Border x:Name="NextChip" Style="{StaticResource ChipBorderStyle}" HorizontalAlignment="Left" Margin="0,5,0,0"
+                                    BorderBrush="{DynamicResource AccentBrush}" Background="{DynamicResource AccentSoftBrush}" Visibility="Collapsed">
+                                <TextBlock Text="▶ NEXT OBJECTIVE" Style="{StaticResource ChipTextStyle}" Foreground="{DynamicResource AccentBrush}"/>
+                            </Border>
+                        </StackPanel>
+                    </CheckBox>
+                    <ItemsControl ItemsSource="{Binding Children}" ItemTemplate="{StaticResource ChildStepTemplate}" Margin="34,4,0,0"
+                                  Visibility="{Binding HasChildren, Converter={StaticResource BoolToVis}}"/>
+                </StackPanel>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Optional}" Value="False">
+                    <Setter TargetName="OptionalTag" Property="Text" Value=""/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                    <Setter TargetName="StepText" Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                    <Setter TargetName="NextChip" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- A group of steps, with its stage or branch title -->
+        <DataTemplate x:Key="StepGroupTemplate">
+            <StackPanel Margin="0,0,0,6">
+                <Border Margin="0,10,0,8" Padding="10,7" Background="{DynamicResource InputBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                        Visibility="{Binding HasTitle, Converter={StaticResource BoolToVis}}">
+                    <DockPanel>
+                        <Path x:Name="GroupIcon" DockPanel.Dock="Left" Data="{StaticResource NextIcon}" Style="{StaticResource StoryIconStyle}" Width="10" Height="12"
+                              Stroke="{DynamicResource TextMutedBrush}" Margin="0,2,10,0" VerticalAlignment="Top"/>
+                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,6,0,0" Visibility="{Binding HasEndings, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="LEADS TO" Style="{StaticResource ChipTextStyle}" Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ItemsControl ItemsSource="{Binding Endings}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource ChipBorderStyle}" BorderBrush="{DynamicResource KappaBrush}" Margin="0,0,6,0">
+                                            <TextBlock Text="{Binding}" Style="{StaticResource ChipTextStyle}" Foreground="{DynamicResource KappaBrush}"/>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </WrapPanel>
+                        <StackPanel>
+                            <TextBlock x:Name="GroupKind" Text="STAGE" Style="{StaticResource ChipTextStyle}" Foreground="{DynamicResource TextFaintBrush}"/>
+                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource TextStrongBrush}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <ItemsControl ItemsSource="{Binding Steps}" ItemTemplate="{StaticResource StepTemplate}"/>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsConditional}" Value="True">
+                    <Setter TargetName="GroupIcon" Property="Data" Value="{StaticResource BranchIcon}"/>
+                    <Setter TargetName="GroupIcon" Property="Stroke" Value="{DynamicResource LightkeeperBrush}"/>
+                    <Setter TargetName="GroupIcon" Property="Width" Value="12"/>
+                    <Setter TargetName="GroupKind" Property="Text" Value="BRANCH · ONLY IF IT APPLIES TO YOU"/>
+                    <Setter TargetName="GroupKind" Property="Foreground" Value="{DynamicResource LightkeeperBrush}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Lines of text (requirements, notes): bullets get a marker -->
+        <DataTemplate x:Key="StoryTextTemplate">
+            <DockPanel Margin="0,0,0,6">
+                <Rectangle x:Name="Bullet" DockPanel.Dock="Left" Width="4" Height="4" Margin="2,8,9,0" VerticalAlignment="Top" Fill="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource TextBrush}"/>
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsBullet}" Value="True">
+                    <Setter TargetName="Bullet" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <DataTemplate x:Key="BulletStringTemplate">
+            <DockPanel x:Name="Line" Margin="0,0,0,4">
+                <Rectangle x:Name="Marker" DockPanel.Dock="Left" Width="4" Height="4" Margin="2,7,9,0" VerticalAlignment="Top" Fill="{DynamicResource TextFaintBrush}"/>
+                <TextBlock x:Name="LineText" Text="{Binding}" TextWrapping="Wrap" FontSize="12.5"/>
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <!-- "– ..." lines detail the line above: indented, smaller, no marker of their own. -->
+                <DataTrigger Binding="{Binding Converter={StaticResource SubLine}}" Value="True">
+                    <Setter TargetName="Marker" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="Line" Property="Margin" Value="15,-2,0,4"/>
+                    <Setter TargetName="LineText" Property="FontSize" Value="11.5"/>
+                    <Setter TargetName="LineText" Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Field notes: folding sections -->
+        <Style x:Key="NoteExpanderStyle" TargetType="Expander">
+            <Setter Property="Margin" Value="0,0,0,6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Background="{DynamicResource InputBackgroundBrush}">
+                            <DockPanel>
+                                <ToggleButton x:Name="Header" DockPanel.Dock="Top" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                              Content="{TemplateBinding Header}" Cursor="Hand" FocusVisualStyle="{x:Null}">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border x:Name="Bd" Background="Transparent" Padding="12,9">
+                                                <DockPanel>
+                                                    <Path x:Name="Chevron" DockPanel.Dock="Left" Data="{StaticResource NextIcon}" Style="{StaticResource StoryIconStyle}" Width="7" Height="11"
+                                                          Stroke="{DynamicResource AccentBrush}" Margin="0,0,12,0" RenderTransformOrigin="0.5,0.5">
+                                                        <Path.RenderTransform>
+                                                            <RotateTransform/>
+                                                        </Path.RenderTransform>
+                                                    </Path>
+                                                    <ContentPresenter VerticalAlignment="Center"/>
+                                                </DockPanel>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsChecked" Value="True">
+                                                    <Trigger.EnterActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="Chevron" Storyboard.TargetProperty="RenderTransform.Angle" To="90" Duration="0:0:0.18"/>
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.EnterActions>
+                                                    <Trigger.ExitActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="Chevron" Storyboard.TargetProperty="RenderTransform.Angle" To="0" Duration="0:0:0.18"/>
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.ExitActions>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                </ToggleButton>
+                                <Border x:Name="Body" Padding="31,2,14,10" Visibility="Collapsed">
+                                    <ContentPresenter/>
+                                </Border>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="Body" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Ending card -->
+        <DataTemplate x:Key="EndingTemplate">
+            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="16" Margin="0,0,14,14">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Left" Width="64" Height="64" Margin="0,0,16,0" VerticalAlignment="Top">
+                        <Border Background="{DynamicResource InputBackgroundBrush}" BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1"/>
+                        <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="30" Foreground="{DynamicResource AccentBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Visibility="{Binding HasIcon, Converter={StaticResource InverseBoolToVis}}"/>
+                        <Image Source="{Binding IconUrl, TargetNullValue={x:Null}}" Margin="4" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    </Grid>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Name}" FontFamily="{StaticResource TitleFont}" FontSize="19" Foreground="{DynamicResource TextStrongBrush}"/>
+
+                        <!-- Classified until the player asks to read it -->
+                        <StackPanel Visibility="{Binding IsRevealed, Converter={StaticResource InverseBoolToVis}}" Margin="0,10,0,0">
+                            <Rectangle Height="9" Width="220" HorizontalAlignment="Left" Fill="{DynamicResource RedactedBrush}" Margin="0,0,0,6"/>
+                            <Rectangle Height="9" Width="170" HorizontalAlignment="Left" Fill="{DynamicResource RedactedBrush}" Margin="0,0,0,6"/>
+                            <Rectangle Height="9" Width="200" HorizontalAlignment="Left" Fill="{DynamicResource RedactedBrush}" Margin="0,0,0,12"/>
+                            <Button Style="{StaticResource OutlineButtonStyle}" HorizontalAlignment="Left" Click="RevealEnding_Click" AutomationProperties.Name="Declassify ending"
+                                    ToolTip="Contains story spoilers">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource EyeIcon}" Style="{StaticResource StoryIconStyle}" Width="14" Height="10" Stroke="{DynamicResource AccentBrush}"
+                                          StrokeThickness="1.6" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Declassify ending" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <StackPanel Visibility="{Binding IsRevealed, Converter={StaticResource BoolToVis}}" Margin="0,6,0,0">
+                            <TextBlock local:Motion.DecodeText="{Binding Title}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12.5" FontStyle="Italic" Margin="0,8,0,0" Foreground="{DynamicResource TextBrush}"/>
+                            <Expander Style="{StaticResource NoteExpanderStyle}" Margin="0,12,0,0" Visibility="{Binding HasRewards, Converter={StaticResource BoolToVis}}">
+                                <Expander.Header>
+                                    <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource TextStrongBrush}">
+                                        <Run Text="REWARDS ·"/> <Run Text="{Binding Rewards.Count, Mode=OneWay}"/>
+                                    </TextBlock>
+                                </Expander.Header>
+                                <ItemsControl ItemsSource="{Binding Rewards}" ItemTemplate="{StaticResource BulletStringTemplate}"/>
+                            </Expander>
+                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- ============================================================ -->
+        <!-- Source notice: always visible                                 -->
+        <!-- ============================================================ -->
+        <Border x:Name="SourceNotice" Grid.Row="0" Margin="20,0,20,10" Padding="14,10" BorderThickness="1"
+                Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource LockedBorderBrush}" Visibility="Collapsed">
+            <DockPanel>
+                <Button x:Name="SourceLinkButton" DockPanel.Dock="Right" Style="{StaticResource OutlineButtonStyle}" Height="30" Margin="12,0,0,0"
+                        VerticalAlignment="Center" Click="SourceLink_Click" AutomationProperties.Name="Open the source">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="SourceLinkText" Text="Open the wiki" VerticalAlignment="Center"/>
+                        <Path Data="{StaticResource LinkIcon}" Style="{StaticResource StoryIconStyle}" Width="10" Height="10" Margin="8,0,0,0"
+                              Stroke="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Grid DockPanel.Dock="Left" Width="22" Margin="0,1,10,0" VerticalAlignment="Top">
+                    <Ellipse x:Name="SourceDot" Width="8" Height="8" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Top" Margin="0,4,0,0"/>
+                </Grid>
+                <StackPanel>
+                    <TextBlock x:Name="SourceTitle" FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                    <TextBlock x:Name="SourceText" TextWrapping="Wrap" FontSize="12" Margin="0,3,0,0" Foreground="{DynamicResource TextBrush}"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <!-- ======================================================== -->
+            <!-- Case files: the chapter list                              -->
+            <!-- ======================================================== -->
+            <ScrollViewer x:Name="CaseFilesView" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
+                <StackPanel Margin="20,4,6,20">
+                    <DockPanel Margin="0,0,14,12">
+                        <TextBlock x:Name="CaseFilesSummary" DockPanel.Dock="Right" FontSize="12" Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Bottom"/>
+                        <StackPanel>
+                            <TextBlock Text="// CASE FILES" Style="{StaticResource SectionLabelStyle}" Margin="0"/>
+                            <TextBlock Text="The main story of Escape from Tarkov: ten investigations leading to a way out." FontSize="12"
+                                       Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <ItemsControl x:Name="ChapterList">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource CaseFileButtonStyle}" Click="Chapter_Click"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel x:Name="EndingsSection" Margin="0,18,0,0">
+                        <TextBlock Text="// ENDINGS" Style="{StaticResource SectionLabelStyle}" Margin="0"/>
+                        <TextBlock Text="Four ways out of Tarkov, decided by your choices along the way. Classified until you choose to read them."
+                                   FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,12" TextWrapping="Wrap"/>
+                        <ItemsControl x:Name="EndingList" ItemTemplate="{StaticResource EndingTemplate}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ======================================================== -->
+            <!-- Dossier: one chapter                                      -->
+            <!-- ======================================================== -->
+            <Grid x:Name="DossierView" Visibility="Collapsed" d:DataContext="{d:DesignInstance local:StoryChapter}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0" Margin="20,0,20,10" LastChildFill="False">
+                    <Button DockPanel.Dock="Left" Style="{StaticResource OutlineButtonStyle}" Click="Back_Click" ToolTip="Back to the case files (Esc)" AutomationProperties.Name="Back to the case files">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource BackIcon}" Style="{StaticResource StoryIconStyle}" Width="7" Height="11" Stroke="{DynamicResource AccentBrush}"
+                                  Margin="0,0,9,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Case files" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource OutlineButtonStyle}" Width="32" Padding="0" Click="NextChapter_Click"
+                            ToolTip="Next file" AutomationProperties.Name="Next chapter">
+                        <Path Data="{StaticResource NextIcon}" Style="{StaticResource StoryIconStyle}" Width="7" Height="11" Stroke="{DynamicResource TextBrush}"/>
+                    </Button>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding FileLabel}" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                               Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" Margin="10,0"/>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource OutlineButtonStyle}" Width="32" Padding="0" Click="PreviousChapter_Click"
+                            ToolTip="Previous file" AutomationProperties.Name="Previous chapter">
+                        <Path Data="{StaticResource BackIcon}" Style="{StaticResource StoryIconStyle}" Width="7" Height="11" Stroke="{DynamicResource TextBrush}"/>
+                    </Button>
+                    <Button x:Name="WikiButton" DockPanel.Dock="Right" Style="{StaticResource OutlineButtonStyle}" Margin="0,0,14,0" Click="ChapterWiki_Click" AutomationProperties.Name="Wiki page"
+                            Visibility="{Binding HasWikiUrl, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Wiki page" VerticalAlignment="Center"/>
+                            <Path Data="{StaticResource LinkIcon}" Style="{StaticResource StoryIconStyle}" Width="10" Height="10" Margin="8,0,0,0"
+                                  Stroke="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="DeclassifyButton" DockPanel.Dock="Right" Style="{StaticResource OutlineButtonStyle}" Margin="0,0,8,0" Click="Declassify_Click" AutomationProperties.Name="Declassify all"
+                            ToolTip="Show every step of this chapter, including the ones you have not reached (spoilers)">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource EyeIcon}" Style="{StaticResource StoryIconStyle}" Width="14" Height="10" Stroke="{DynamicResource AccentBrush}"
+                                  StrokeThickness="1.6" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Declassify all" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </DockPanel>
+
+                <ScrollViewer x:Name="DossierScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="DossierContent" Margin="20,0,20,24" MaxWidth="1180">
+
+                        <!-- Hero -->
+                        <Border x:Name="Hero" Height="236" ClipToBounds="True" Background="#0B0D0C" BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1" Margin="0,0,0,14">
+                            <Grid>
+                                <Rectangle Fill="{StaticResource CaseHatchBrush}"/>
+                                <TextBlock x:Name="HeroNumber" Text="{Binding NumberText}" FontFamily="{StaticResource TitleFont}" FontSize="250"
+                                           Foreground="#1CE8A33D" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-62,300,0"/>
+                                <Image x:Name="HeroImage" Source="{Binding BannerUrl, TargetNullValue={x:Null}}" Stretch="UniformToFill" Opacity="0.9"
+                                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                                <Rectangle>
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#22000000" Offset="0"/>
+                                            <GradientStop Color="#00000000" Offset="0.3"/>
+                                            <GradientStop Color="#F0050606" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                                <!-- Faint scanlines over the picture -->
+                                <Rectangle Opacity="0.18" IsHitTestVisible="False">
+                                    <Rectangle.Fill>
+                                        <DrawingBrush TileMode="Tile" Viewport="0,0,4,4" ViewportUnits="Absolute">
+                                            <DrawingBrush.Drawing>
+                                                <GeometryDrawing Brush="#000000" Geometry="M0,0 H4 V1 H0 Z"/>
+                                            </DrawingBrush.Drawing>
+                                        </DrawingBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+
+                                <Border x:Name="CaseClosedStamp" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,26,34,0" Padding="14,5"
+                                        BorderBrush="#7FBF8A" BorderThickness="3" Visibility="Collapsed">
+                                    <Border.LayoutTransform>
+                                        <RotateTransform Angle="-8"/>
+                                    </Border.LayoutTransform>
+                                    <TextBlock Text="CASE CLOSED" FontFamily="{StaticResource TitleFont}" FontSize="24" Foreground="#7FBF8A"/>
+                                </Border>
+
+                                <DockPanel VerticalAlignment="Bottom" Margin="22,0,22,18">
+                                    <StackPanel DockPanel.Dock="Right" Width="260" VerticalAlignment="Bottom" Margin="20,0,0,4">
+                                        <DockPanel Margin="0,0,0,6">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressText}" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#AEB8B2"/>
+                                            <TextBlock Text="PROGRESS" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#AEB8B2"/>
+                                        </DockPanel>
+                                        <local:SegmentedBar Height="6" Segments="20" Value="{Binding ProgressPercent}" FillBrush="#E8A33D" TrackBrush="#4D5A54"/>
+                                    </StackPanel>
+                                    <Image DockPanel.Dock="Left" Source="{Binding IconUrl, TargetNullValue={x:Null}}" Width="58" Height="58" Margin="0,0,16,0"
+                                           RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Bottom"
+                                           Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}"/>
+                                    <StackPanel VerticalAlignment="Bottom">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding FileLabel}" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#E8A33D" VerticalAlignment="Center"/>
+                                            <Border x:Name="HeroStateChip" Margin="10,0,0,0" Padding="6,1" BorderThickness="1" BorderBrush="#5A6660" Background="#99000000">
+                                                <TextBlock x:Name="HeroStateText" Text="{Binding StateText}" FontFamily="{StaticResource MonoFont}" FontSize="10" FontWeight="Bold" Foreground="#AEB8B2"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock x:Name="HeroTitle" FontFamily="{StaticResource TitleFont}" FontSize="32" Foreground="#F1EDE3" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Briefing -->
+                        <Border x:Name="BriefingCard" Style="{StaticResource DossierCardStyle}" BorderThickness="3,1,1,1" BorderBrush="{DynamicResource AccentBrush}"
+                                Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}" Cursor="Hand" ToolTip="Click to show the whole text">
+                            <StackPanel>
+                                <TextBlock Text="// BRIEFING" Style="{StaticResource PanelLabelStyle}"/>
+                                <TextBlock x:Name="BriefingText" FontFamily="{StaticResource MonoFont}" FontSize="13" LineHeight="21" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextStrongBrush}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Grid x:Name="DossierColumns">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="16"/>
+                                <ColumnDefinition Width="360"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Objectives timeline -->
+                            <Border x:Name="ObjectivesCard" Grid.Column="0" Style="{StaticResource DossierCardStyle}" VerticalAlignment="Top">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock x:Name="ShieldHint" DockPanel.Dock="Right" Text="Spoiler shield on: steps ahead are redacted"
+                                                   FontSize="11" Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Top"/>
+                                        <TextBlock Text="// OBJECTIVES" Style="{StaticResource PanelLabelStyle}"/>
+                                    </DockPanel>
+                                    <ItemsControl x:Name="GroupList" ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource StepGroupTemplate}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <StackPanel x:Name="SideColumn" Grid.Column="2">
+                                <Border Style="{StaticResource DossierCardStyle}" Visibility="{Binding HasRequirements, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel>
+                                        <TextBlock Text="// HOW IT STARTS" Style="{StaticResource PanelLabelStyle}"/>
+                                        <ItemsControl ItemsSource="{Binding Requirements}" ItemTemplate="{StaticResource StoryTextTemplate}"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <ItemsControl ItemsSource="{Binding Decisions}" Visibility="{Binding HasDecisions, Converter={StaticResource BoolToVis}}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource DossierCardStyle}" BorderThickness="3,1,1,1" BorderBrush="{DynamicResource DangerBrush}">
+                                                <StackPanel>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                                        <Path Data="{StaticResource WarningIcon}" Style="{StaticResource StoryIconStyle}" Width="13" Height="12"
+                                                              Stroke="{DynamicResource DangerBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="DECISION · POINT OF NO RETURN" Style="{StaticResource ChipTextStyle}" FontSize="11"
+                                                                   Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource TextStrongBrush}"/>
+                                                    <TextBlock Text="{Binding Note}" TextWrapping="Wrap" FontSize="12" Margin="0,6,0,0" Foreground="{DynamicResource DangerBrush}"
+                                                               Visibility="{Binding HasNote, Converter={StaticResource BoolToVis}}"/>
+                                                    <Button Style="{StaticResource OutlineButtonStyle}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="RevealDecision_Click" AutomationProperties.Name="Reveal the options"
+                                                            Visibility="{Binding IsRevealed, Converter={StaticResource InverseBoolToVis}}" ToolTip="Shows each option and its consequences">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Path Data="{StaticResource EyeIcon}" Style="{StaticResource StoryIconStyle}" Width="14" Height="10"
+                                                                  Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.6" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="Reveal the options" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <ItemsControl ItemsSource="{Binding Options}" Margin="0,12,0,0"
+                                                                  Visibility="{Binding IsRevealed, Converter={StaticResource BoolToVis}}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Border Margin="0,0,0,8" Padding="10,8" Background="{DynamicResource InputBackgroundBrush}"
+                                                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                                                                    <StackPanel>
+                                                                        <TextBlock local:Motion.DecodeText="{Binding Label}" TextWrapping="Wrap" FontWeight="SemiBold"
+                                                                                   Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,6"/>
+                                                                        <ItemsControl ItemsSource="{Binding Rewards}" ItemTemplate="{StaticResource BulletStringTemplate}"/>
+                                                                    </StackPanel>
+                                                                </Border>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <Border Style="{StaticResource DossierCardStyle}" Visibility="{Binding HasRewards, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel>
+                                        <TextBlock Text="// REWARDS" Style="{StaticResource PanelLabelStyle}"/>
+                                        <ItemsControl ItemsSource="{Binding Rewards}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="0,0,0,10">
+                                                        <TextBlock Text="{Binding Title}" FontFamily="{StaticResource MonoFont}" FontSize="11" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,5"/>
+                                                        <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource BulletStringTemplate}"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Field notes -->
+                        <Border x:Name="NotesCard" Style="{StaticResource DossierCardStyle}" Visibility="{Binding HasFieldNotes, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="// FIELD NOTES" Style="{StaticResource PanelLabelStyle}"/>
+                                <ItemsControl ItemsSource="{Binding FieldNotes}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Expander Style="{StaticResource NoteExpanderStyle}">
+                                                <Expander.Header>
+                                                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource TextStrongBrush}"/>
+                                                </Expander.Header>
+                                                <ItemsControl ItemsSource="{Binding Lines}" ItemTemplate="{StaticResource StoryTextTemplate}"/>
+                                            </Expander>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock x:Name="AttributionText" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" TextWrapping="Wrap" Margin="2,4,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- ======================================================== -->
+            <!-- Loading, empty or error state                             -->
+            <!-- ======================================================== -->
+            <StackPanel x:Name="StatusPanel" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460">
+                <Path x:Name="StatusSpinner" Width="36" Height="36" Data="M18,3 A15,15 0 0 1 33,18" Style="{StaticResource StoryIconStyle}" Stretch="None"
+                      Stroke="{DynamicResource AccentBrush}" StrokeThickness="3" HorizontalAlignment="Center" RenderTransformOrigin="0.5,0.5" Margin="0,0,0,14">
+                    <Path.RenderTransform>
+                        <RotateTransform x:Name="StatusSpinnerRotation"/>
+                    </Path.RenderTransform>
+                </Path>
+                <TextBlock x:Name="StatusTitle" Text="DECRYPTING INTEL" HorizontalAlignment="Center" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                           Foreground="{DynamicResource TextMutedBrush}"/>
+                <TextBlock x:Name="StatusText" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" FontSize="12" Margin="0,8,0,0"
+                           Foreground="{DynamicResource TextFaintBrush}"/>
+                <Button x:Name="RetryButton" Content="Try again" Style="{StaticResource OutlineButtonStyle}" HorizontalAlignment="Center" Margin="0,14,0,0"
+                        Click="Retry_Click" Visibility="Collapsed"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>
